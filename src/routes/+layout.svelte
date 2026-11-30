@@ -1,8 +1,14 @@
 <script lang="ts">
 	import '../app.css';
+	import { afterNavigate } from '$app/navigation';
+	import { trackPageView } from '#lib/analytics';
+	import { onMount } from 'svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
+
+	onMount(() => trackPageView());
+	afterNavigate(() => trackPageView());
 </script>
 
 <svelte:head>

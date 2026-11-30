@@ -20,6 +20,7 @@
 	import DualPaneView from '#lib/components/DualPaneView.svelte';
 	import PersonaPicker from '#lib/components/PersonaPicker.svelte';
 	import { applyChromeUiTranslation, refreshChromeUiTranslation } from '#lib/i18n/chromeTranslator';
+	import { trackEvent } from '#lib/analytics';
 	import { bootstrapPanesFromStorageAndUrl, persistSharedState } from '#lib/services/columnStorage';
 	import type { ColumnEntry, PaneSide } from '#lib/types/contact';
 	import type { ApiSettings, PersonaId } from '#lib/types/api';
@@ -129,6 +130,7 @@
 			});
 		}
 
+		trackEvent('ai-add-contact', { side: addSide, at_start: addAtStart });
 		syncStorage();
 	}
 
@@ -162,6 +164,7 @@
 			return;
 		}
 
+		trackEvent('click-ai-persona', { persona: personaId });
 		activePersona = personaId;
 		answerOpen = true;
 		answerLoading = true;
@@ -171,15 +174,18 @@
 		const ctx = { personA, personB, outputLanguage };
 		const maxTokens = personaId === 'haiku' ? 200 : 1200;
 
+		let llmFailed = false;
 		try {
 			answerText = await callLlm(apiSettings, buildSystemPrompt(personaId), buildUserPrompt(ctx), {
 				temperature: personaId === 'fortune' ? 0.85 : 0.75,
 				maxTokens
 			});
 		} catch (err) {
+			llmFailed = true;
 			answerError = err instanceof Error ? err.message : String(err);
 		} finally {
 			answerLoading = false;
+			trackEvent(llmFailed ? 'ai-llm-error' : 'ai-llm-success', { persona: personaId });
 		}
 	}
 
@@ -261,7 +267,10 @@
 		class="gear"
 		data-translate-ui-aria
 		aria-label="API settings"
-		onclick={() => (settingsOpen = true)}>⚙</button
+		onclick={() => {
+			settingsOpen = true;
+			trackEvent('click-ai-settings');
+		}}>⚙</button
 	>
 </header>
 
