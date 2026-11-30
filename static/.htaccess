@@ -1,0 +1,9 @@
+# SPA fallback when this folder is served as https://partnercheck.huba.sk/ai
+<IfModule mod_rewrite.c>
+	RewriteEngine On
+	RewriteBase /ai/
+	RewriteRule ^index\.html$ - [L]
+	RewriteCond %{REQUEST_FILENAME} !-f
+	RewriteCond %{REQUEST_FILENAME} !-d
+	RewriteRule . /ai/index.html [L]
+</IfModule>

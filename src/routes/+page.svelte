@@ -1,0 +1,358 @@
+<script lang="ts">
+	import { onMount, untrack } from 'svelte';
+	import {
+		hasUsableApiKey,
+		loadApiSettings,
+		loadOutputLanguage,
+		saveOutputLanguage,
+		type OutputLanguageCode
+	} from '#lib/ai/apiSettings';
+	import { callLlm } from '#lib/ai/llmClient';
+	import { buildSystemPrompt, buildUserPrompt } from '#lib/ai/personas';
+	import {
+		colorValueFromPhone,
+		profileFromColorValue,
+		sanitizePhone
+	} from '#lib/color/phoneColor';
+	import AddPhoneDialog from '#lib/components/AddPhoneDialog.svelte';
+	import AnswerOverlay from '#lib/components/AnswerOverlay.svelte';
+	import ApiSettingsModal from '#lib/components/ApiSettingsModal.svelte';
+	import DualPaneView from '#lib/components/DualPaneView.svelte';
+	import PersonaPicker from '#lib/components/PersonaPicker.svelte';
+	import { applyChromeUiTranslation, refreshChromeUiTranslation } from '#lib/i18n/chromeTranslator';
+	import { bootstrapPanesFromStorageAndUrl, persistSharedState } from '#lib/services/columnStorage';
+	import type { ColumnEntry, PaneSide } from '#lib/types/contact';
+	import type { ApiSettings, PersonaId } from '#lib/types/api';
+
+	const boot = bootstrapPanesFromStorageAndUrl();
+
+	let leftEntries = $state<ColumnEntry[]>(boot.leftEntries);
+	let rightEntries = $state<ColumnEntry[]>(boot.rightEntries);
+	let leftScrollIndex = $state(boot.leftScrollIndex);
+	let rightScrollIndex = $state(boot.rightScrollIndex);
+	let leftContactIndex = $state(boot.leftContactIndex);
+	let rightContactIndex = $state(boot.rightContactIndex);
+	let leftScrollTo = $state<number | null>(boot.initialLeftScrollTo);
+	let rightScrollTo = $state<number | null>(boot.initialRightScrollTo);
+
+	let addDialogOpen = $state(false);
+	let addSide = $state<PaneSide>('left');
+	let addAtStart = $state(false);
+
+	let apiSettings = $state<ApiSettings>(loadApiSettings());
+	let outputLanguage = $state<OutputLanguageCode>('en');
+	let settingsOpen = $state(false);
+
+	let activePersona = $state<PersonaId | null>(null);
+	let answerOpen = $state(false);
+	let answerText = $state('');
+	let answerLoading = $state(false);
+	let answerError = $state<string | null>(null);
+
+	const canCompare = $derived(leftContactIndex >= 0 && rightContactIndex >= 0);
+	const personA = $derived.by(() => {
+		if (leftContactIndex < 0) return null;
+		const entry = leftEntries[leftContactIndex];
+		return entry ? profileFromColorValue(entry.color) : null;
+	});
+	const personB = $derived.by(() => {
+		if (rightContactIndex < 0) return null;
+		const entry = rightEntries[rightContactIndex];
+		return entry ? profileFromColorValue(entry.color) : null;
+	});
+
+	function shortLabel(phone: string): string {
+		const digits = sanitizePhone(phone);
+		return digits.slice(-4) || phone.trim();
+	}
+
+	function entryFromPhone(phone: string, contactName: string): ColumnEntry | null {
+		const color = colorValueFromPhone(phone);
+		if (color === null) return null;
+		const name = contactName.trim();
+		return {
+			phone: phone.trim(),
+			color,
+			name,
+			label: name,
+			isFavorite: false
+		};
+	}
+
+	function syncStorage() {
+		persistSharedState(leftEntries, leftScrollIndex, rightScrollIndex);
+	}
+
+	function persistLeft() {
+		syncStorage();
+	}
+
+	function persistRight() {
+		syncStorage();
+	}
+
+	function openAddDialog(side: PaneSide, atStart: boolean) {
+		addSide = side;
+		addAtStart = atStart;
+		addDialogOpen = true;
+	}
+
+	function insertEntry(list: ColumnEntry[], entry: ColumnEntry, atStart: boolean) {
+		const next = [...list];
+		const index = atStart ? 0 : next.length;
+		if (atStart) next.unshift(entry);
+		else next.push(entry);
+		return { entries: next, index };
+	}
+
+	function addPhone(phone: string, contactName: string) {
+		const entry = entryFromPhone(phone, contactName);
+		if (!entry) return;
+
+		const inserted = insertEntry(leftEntries, entry, addAtStart);
+		leftEntries = inserted.entries;
+		rightEntries = inserted.entries;
+		leftScrollIndex = inserted.index;
+		rightScrollIndex = inserted.index;
+		leftContactIndex = inserted.index;
+		rightContactIndex = inserted.index;
+
+		if (addSide === 'left') {
+			leftScrollTo = inserted.index;
+			queueMicrotask(() => {
+				leftScrollTo = null;
+			});
+		} else {
+			rightScrollTo = inserted.index;
+			queueMicrotask(() => {
+				rightScrollTo = null;
+			});
+		}
+
+		syncStorage();
+	}
+
+	function onLeftIndexChange(index: number) {
+		leftContactIndex = index;
+		if (index >= 0) leftScrollIndex = index;
+		persistLeft();
+	}
+
+	function onRightIndexChange(index: number) {
+		rightContactIndex = index;
+		if (index >= 0) rightScrollIndex = index;
+		persistRight();
+	}
+
+	function dismissAnswer() {
+		activePersona = null;
+		answerOpen = false;
+		answerText = '';
+		answerError = null;
+		answerLoading = false;
+	}
+
+	async function requestReading(personaId: PersonaId) {
+		if (!personA || !personB) return;
+		if (!hasUsableApiKey(apiSettings)) {
+			settingsOpen = true;
+			answerError = 'Add an API key in settings first.';
+			answerOpen = true;
+			activePersona = personaId;
+			return;
+		}
+
+		activePersona = personaId;
+		answerOpen = true;
+		answerLoading = true;
+		answerError = null;
+		answerText = '';
+
+		const ctx = { personA, personB, outputLanguage };
+		const maxTokens = personaId === 'haiku' ? 200 : 1200;
+
+		try {
+			answerText = await callLlm(apiSettings, buildSystemPrompt(personaId), buildUserPrompt(ctx), {
+				temperature: personaId === 'fortune' ? 0.85 : 0.75,
+				maxTokens
+			});
+		} catch (err) {
+			answerError = err instanceof Error ? err.message : String(err);
+		} finally {
+			answerLoading = false;
+		}
+	}
+
+	function handleSettingsSave(s: ApiSettings, lang: OutputLanguageCode) {
+		apiSettings = s;
+		outputLanguage = lang;
+		saveOutputLanguage(lang);
+		requestAnimationFrame(async () => {
+			const ok = await applyChromeUiTranslation(lang, { allowCreate: true });
+			if (ok) refreshChromeUiTranslation(lang);
+		});
+	}
+
+	async function onOutputLanguageLiveChange(lang: OutputLanguageCode) {
+		outputLanguage = lang;
+		saveOutputLanguage(lang);
+		const ok = await applyChromeUiTranslation(lang, { allowCreate: true });
+		if (ok) refreshChromeUiTranslation(lang);
+	}
+
+	onMount(() => {
+		apiSettings = loadApiSettings();
+		outputLanguage = loadOutputLanguage();
+
+		if (boot.initialLeftScrollTo != null || boot.initialRightScrollTo != null) {
+			requestAnimationFrame(() => {
+				requestAnimationFrame(() => {
+					leftScrollTo = null;
+					rightScrollTo = null;
+				});
+			});
+		}
+
+		if (outputLanguage !== 'en') {
+			const run = () => {
+				void applyChromeUiTranslation(outputLanguage);
+				window.removeEventListener('pointerdown', run, true);
+			};
+			window.addEventListener('pointerdown', run, true);
+		}
+	});
+
+	/** Re-apply Chrome UI translations after Svelte DOM updates (not on language pick — that’s async). */
+	$effect(() => {
+		void leftEntries.length;
+		void rightEntries.length;
+		void settingsOpen;
+		void answerOpen;
+		void addDialogOpen;
+		void canCompare;
+		void activePersona;
+		const lang = untrack(() => outputLanguage);
+		queueMicrotask(() => {
+			if (lang === 'en') {
+				void applyChromeUiTranslation('en');
+				return;
+			}
+			void applyChromeUiTranslation(lang, { allowCreate: false });
+		});
+	});
+</script>
+
+<DualPaneView
+	{leftEntries}
+	{rightEntries}
+	{leftScrollIndex}
+	{rightScrollIndex}
+	{leftScrollTo}
+	{rightScrollTo}
+	onLeftIndexChange={onLeftIndexChange}
+	onRightIndexChange={onRightIndexChange}
+	onAdd={openAddDialog}
+/>
+
+<header class="top-bar">
+	<h1 class="logo" data-translate-ui>PartnerCheck</h1>
+	<button
+		type="button"
+		class="gear"
+		data-translate-ui-aria
+		aria-label="API settings"
+		onclick={() => (settingsOpen = true)}>⚙</button
+	>
+</header>
+
+<div class="floating">
+	{#if !canCompare}
+		<p class="hint" data-translate-ui>Swipe each column to a number, or tap + to add one.</p>
+	{/if}
+	<PersonaPicker disabled={!canCompare || answerLoading} onSelect={requestReading} />
+</div>
+
+<AddPhoneDialog open={addDialogOpen} onClose={() => (addDialogOpen = false)} onSubmit={addPhone} />
+
+{#if answerOpen && activePersona}
+	<AnswerOverlay
+		text={answerText}
+		personaId={activePersona}
+		loading={answerLoading}
+		error={answerError}
+		onRetry={() => requestReading(activePersona!)}
+		onClose={dismissAnswer}
+	/>
+{/if}
+
+<ApiSettingsModal
+	open={settingsOpen}
+	bind:settings={apiSettings}
+	bind:outputLanguage
+	onOutputLanguageChange={onOutputLanguageLiveChange}
+	onSave={handleSettingsSave}
+	onClose={() => (settingsOpen = false)}
+/>
+
+<style>
+	.top-bar {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		z-index: 5;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: max(0.65rem, env(safe-area-inset-top)) 0.85rem 0.35rem;
+		pointer-events: none;
+	}
+
+	.logo {
+		margin: 0;
+		font-size: 1rem;
+		font-weight: 600;
+		letter-spacing: -0.02em;
+		color: rgba(255, 255, 255, 0.92);
+		text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+		pointer-events: none;
+	}
+
+	.gear {
+		pointer-events: auto;
+		border: 1px solid rgba(255, 255, 255, 0.25);
+		background: rgba(0, 0, 0, 0.35);
+		color: #fff;
+		width: 2.35rem;
+		height: 2.35rem;
+		border-radius: 0.55rem;
+		cursor: pointer;
+		font-size: 1rem;
+		backdrop-filter: blur(8px);
+	}
+
+	.floating {
+		position: fixed;
+		left: 50%;
+		bottom: max(1rem, env(safe-area-inset-bottom));
+		transform: translateX(-50%);
+		z-index: 10;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.55rem;
+		width: min(36rem, calc(100% - 2rem));
+	}
+
+	.hint {
+		margin: 0;
+		padding: 0.35rem 0.75rem;
+		border-radius: 999px;
+		background: rgba(0, 0, 0, 0.45);
+		border: 1px solid rgba(255, 255, 255, 0.2);
+		color: rgba(255, 255, 255, 0.82);
+		font-size: 0.82rem;
+		text-align: center;
+		backdrop-filter: blur(8px);
+	}
+</style>
