@@ -172,14 +172,20 @@
 		answerText = '';
 
 		const ctx = { personA, personB, outputLanguage };
-		const maxTokens = personaId === 'haiku' ? 200 : 1200;
+		const maxTokens = personaId === 'haiku' ? 120 : personaId === 'psychology' ? 500 : 700;
+		const temperature = personaId === 'psychology' ? 0.65 : personaId === 'haiku' ? 0.8 : 0.9;
 
 		let llmFailed = false;
 		try {
-			answerText = await callLlm(apiSettings, buildSystemPrompt(personaId), buildUserPrompt(ctx), {
-				temperature: personaId === 'fortune' ? 0.85 : 0.75,
-				maxTokens
-			});
+			answerText = await callLlm(
+				apiSettings,
+				buildSystemPrompt(personaId),
+				buildUserPrompt(ctx, personaId),
+				{
+					temperature,
+					maxTokens
+				}
+			);
 		} catch (err) {
 			llmFailed = true;
 			answerError = err instanceof Error ? err.message : String(err);
