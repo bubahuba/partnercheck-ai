@@ -2,11 +2,29 @@
  * One-off: haiku reading-card SVGs for the marketing site (public/haiku/haiku-{locale}.svg).
  * Uses the same layout as src/lib/share/readingCard.ts (imported via tsx).
  */
+import { spawnSync } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+const NORMALIZE_PHP = join(__dirname, '../static/collection/svg_normalize.php');
+
+/** Same pipeline as collection save.php / serve-svg.php (brand link, viewBox). */
+function normalizeReadingSvg(svg) {
+	const result = spawnSync(
+		'php',
+		[
+			'-r',
+			`require ${JSON.stringify(NORMALIZE_PHP)}; echo normalize_partnercheck_reading_svg(stream_get_contents(STDIN));`
+		],
+		{ input: svg, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 }
+	);
+	if (result.status !== 0) {
+		throw new Error(result.stderr?.trim() || 'normalize_partnercheck_reading_svg failed');
+	}
+	return result.stdout;
+}
 const OUT_DIR =
 	'/Users/hadar/Documents/huba/flutter/website PartnerCheck/public/haiku';
 
@@ -127,7 +145,7 @@ async function main() {
 			rtl: RTL_LOCALES.has(locale)
 		});
 		const outPath = join(OUT_DIR, `haiku-${locale}.svg`);
-		writeFileSync(outPath, card.svg, 'utf8');
+		writeFileSync(outPath, normalizeReadingSvg(card.svg), 'utf8');
 		console.log(`wrote ${outPath}`);
 	}
 }
