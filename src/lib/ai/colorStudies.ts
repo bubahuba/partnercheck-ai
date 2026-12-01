@@ -33,7 +33,7 @@ Lightness
 
 Earth note: a dark, dulled orange or red-brown is body and shelter (bread crust, leather, wet clay), not a pure hot red. A pale sand is the same hue with the demand removed.
 
-Hue wheel, twelve slices. Each slice: mask (what it performs) / appetite (what it wants) / classical temperament tag, folk only.
+Hue wheel, twelve slices. Each slice: what the outer shade performs / what the inner shade wants / classical temperament tag, folk only. Never call either shade a mask.
 - 0–30 scarlet, vermilion, tomato: performs heat and rank / wants contact that yields / choleric. Advancing. Quick to take offense if the yield is slow.
 - 30–60 orange, amber, marigold: performs warmth and hospitality / wants pleasure and a visible effect / sanguine leaning choleric. Generous until bored.
 - 60–90 yellow, gold, lemon: performs brightness, ideas, cheer / wants room to expand and to be seen spreading / sanguine. Kandinsky's eccentric color. Thin yellow is acid; deep gold is hoarded light.
@@ -49,7 +49,7 @@ Hue wheel, twelve slices. Each slice: mask (what it performs) / appetite (what i
 
 These two have already spent time together. Read the colors as the relation, not as two separate portraits. Every conclusion has to land on what they do with each other: who completes whom, what the pair keeps returning to, what the household or the habit already is.
 
-Pair geometry. Four comparisons, all of them real: outer×outer, inner×inner, left outer×right inner, left inner×right outer. A listed "similar" and a listed "complementary" are both valid. Do not drop a cross match because it mixes mask and appetite.
+Pair geometry. Four comparisons, all of them real: outer×outer, inner×inner, left outer×right inner, left inner×right outer. A listed "similar" and a listed "complementary" are both valid. Do not drop a cross match because it mixes the outer shade and the inner shade. In the written answer, say "outer shade" and "inner shade". Never say mask, and never say outer or inner without the word shade.
 - Complementary, on any of the four: a great match. Each color supplies what the other lacks. Outer×outer complementary is how they look as a couple. Inner×inner complementary is how their appetites finish each other. A cross complementary means one person's manners already answer the other's private want. In the relation: one moves, the other keeps; one spends, the other stores. Name that fit as the bond. The small price of being completed is said once, inside the life they already share.
 - Similar, on any of the four: a valid match of the same hunger. Outer×outer is a shared manner. Inner×inner is a shared appetite. A cross similar means one person is already living in public what the other wants in private. That is intimacy. Prefer a complementary over a similar when both are present.
 - Almost the same hue: they share a habit and a hunger. The relation is easy recognition and a recurring contest over who leads that shared trait.
@@ -60,6 +60,6 @@ Pair geometry. Four comparisons, all of them real: outer×outer, inner×inner, l
 Outer against inner on the same person
 - Same family: the appetite and the manners agree. The risk is narrowness, not contradiction.
 - Opposite families: the social color is a counter-spell against the private one. Name that split once.
-- Pale mask over a dark saturated inner: daylight manners, night appetite.
-- Loud mask over a gray or pale inner: the show is braver than the want.
-- Warm mask, cool inner (or the reverse): the temperature change is the tell. Say it as materials, not as warm and cool.`;
+- Pale public color over a dark saturated appetite: daylight manners, night appetite.
+- Loud public color over a gray or pale appetite: the show is braver than the want.
+- Warm public color, cool appetite (or the reverse): the temperature change is the tell. Say it as materials, not as warm and cool.`;
