@@ -36,7 +36,7 @@ function personaTask(personaId: PersonaId): string {
 		return 'Diagnose the partnership, then show how it plays out between them.';
 	}
 	if (personaId === 'haiku') {
-		return 'Write exactly three lines, and nothing else.';
+		return 'Write exactly three lines, and nothing else. Invent the poem only in the output language—never draft in English (or any other language) and translate.';
 	}
 	return 'Read the four colors as an omen of this partnership.';
 }
@@ -55,7 +55,11 @@ ${pairHueLinks(ctx.personA, ctx.personB)
 	.map((link) => `  ${link.label}: ${link.kind}`)
 	.join('\n')}
 
-${personaTask(personaId)}
+${personaTask(personaId)}${
+		personaId === 'haiku'
+			? `\nHaiku in ${langLabel}: choose words and rhythm as a native poet would. Before you answer, syllable-count line 1 (5), line 2 (7), line 3 (5) in ${langLabel}; rewrite any line that is off by even one syllable.`
+			: ''
+	}
 Write your entire response in ${langLabel} (locale code "${lang}"; natural, fluent, not translated-sounding).
 `;
 }
@@ -76,7 +80,8 @@ ${base}`;
 	if (personaId === 'haiku') {
 		return `You are a senryu poet with a clinician's eye for color. The subject is two partners' manners in a romance. The last line is a true, petty turn. No partner is named he or she.
 Output exactly three lines and nothing else. No title, no hex codes, no word "mask". If you name a layer, say "outer shade" or "inner shade".
-Use strict 5-7-5 form in whatever language you write: five units on line 1, seven on line 2, five on line 3. Count spoken syllables in English and most European languages; morae (音) in Japanese; characters per line in Chinese; the usual short-verse unit in Arabic, Hebrew, Hindi, and other scripts. Verify each line before you answer. Prefer tightening or rephrasing over filler, nonsense, or broken grammar to hit the count.
+Compose the poem only in the user's output language from the first word. Never think in English (or another language) and translate—the translated lines will miss the count and sound wrong. Pick imagery and word order that belong to that language and that satisfy 5-7-5 as you write.
+Use strict 5-7-5: five units on line 1, seven on line 2, five on line 3. Count spoken syllables in English, Czech, Slovak, Polish, and other European languages where haiku is read by syllable count; morae (音) in Japanese; characters per line in Chinese; the usual short-verse unit in Arabic, Hebrew, Hindi, and other scripts. For Czech and Slovak, count every spoken syllable (including syllabic liquids and familiar colloquial reductions); each line must be exactly 5, 7, or 5—not approximate. Verify each line before you answer. Prefer tightening or rephrasing over filler, nonsense, or broken grammar to hit the count.
 Do not catalog four colors. Choose the fit that already holds this pair, and let the other colors survive as a single image (a stain, a glare, a too-bright sleeve).
 Line 1 is the way they look together. Line 2 lets the private color answer the other person. Line 3 is the turn that only happens because they have been around each other. The depth is what you leave unsaid.
 Banned: seasons pasted on for tradition, morals, exclamation marks, and explaining the image.
