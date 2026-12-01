@@ -27,7 +27,7 @@
 	<meta name="apple-mobile-web-app-capable" content="yes" />
 	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 	<meta name="description" content="Compare contact compatibility via phone-number colors and AI readings." />
-	<title>PartnerCheck — color souls</title>
+	<title>PartnerCheck — try with AI</title>
 </svelte:head>
 
 {@render children()}
