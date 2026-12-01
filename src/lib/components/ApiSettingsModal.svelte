@@ -10,6 +10,7 @@
 		saveApiSettings,
 		type ProviderPresetMeta
 	} from '#lib/ai/apiSettings';
+	import { filterSelectableModels, isSelectableChatModel } from '#lib/ai/modelFilter';
 	import { fetchProviderModels, testApiConnection } from '#lib/ai/llmClient';
 	import type { ApiSettings } from '#lib/types/api';
 
@@ -59,9 +60,16 @@
 		busy = true;
 		status = null;
 		try {
-			const models = await fetchProviderModels(settings);
+			const models = filterSelectableModels(settings.activeProvider, await fetchProviderModels(settings));
 			patchProfile({ fetchedModels: models, fetchedAt: Date.now() });
-			status = `Loaded ${models.length} models.`;
+			const current = activeProfile().model;
+			if (!isSelectableChatModel(settings.activeProvider, current) || !models.some((m) => m.id === current)) {
+				const fallback = models[0]?.id ?? PROVIDER_META[settings.activeProvider].defaultModel;
+				patchProfile({ model: fallback });
+				status = `Loaded ${models.length} models. Active model set to ${fallback}.`;
+			} else {
+				status = `Loaded ${models.length} models.`;
+			}
 		} catch (err) {
 			status = err instanceof Error ? err.message : String(err);
 		} finally {

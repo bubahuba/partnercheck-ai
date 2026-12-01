@@ -14,6 +14,7 @@
 		onAddStart: () => void;
 		onAddEnd: () => void;
 		scrollToIndex?: number | null;
+		onScrollRequestDone?: () => void;
 		phaseOffsetMs?: number;
 	}
 
@@ -25,6 +26,7 @@
 		onAddStart,
 		onAddEnd,
 		scrollToIndex = null,
+		onScrollRequestDone,
 		phaseOffsetMs = 0
 	}: Props = $props();
 
@@ -42,7 +44,8 @@
 	let didDrag = false;
 	let dragStartX = 0;
 	let dragStartScroll = 0;
-	let lastEntriesLen = -1;
+	let previousEntries: ColumnEntry[] | null = null;
+	let slideBeforeEntriesChange = 0;
 	let visibleNameKeys = $state<Record<string, boolean>>({});
 
 	function slideWidth(): number {
@@ -64,9 +67,33 @@
 
 	function scrollToSlide(slide: number, behavior: ScrollBehavior = 'smooth') {
 		const w = slideWidth();
-		if (!trackEl || w <= 0) return;
+		if (!trackEl || w <= 0) return false;
 		const clamped = Math.max(0, Math.min(slide, slideCount - 1));
-		trackEl.scrollTo({ left: clamped * w, behavior });
+		slideBeforeEntriesChange = clamped;
+		const left = clamped * w;
+		if (behavior === 'auto') trackEl.scrollLeft = left;
+		else trackEl.scrollTo({ left, behavior });
+		return true;
+	}
+
+	function sameEntries(a: ColumnEntry[], b: ColumnEntry[]): boolean {
+		if (a.length !== b.length) return false;
+		for (let i = 0; i < a.length; i++) {
+			if (a[i].phone !== b[i].phone || a[i].color !== b[i].color) return false;
+		}
+		return true;
+	}
+
+	/** Slide that still shows the card the user was on after an insert on the other pane. */
+	function preservedSlide(prev: ColumnEntry[], next: ColumnEntry[], slide: number): number {
+		if (slide <= 0) return 0;
+		if (prev.length === 0 || slide >= prev.length + 1) {
+			return next.length === 0 ? 1 : next.length + 1;
+		}
+		const visible = prev[slide - 1];
+		const newIndex = next.findIndex((e) => e.phone === visible.phone && e.color === visible.color);
+		if (newIndex < 0) return Math.min(slide, next.length + 1);
+		return newIndex + 1;
 	}
 
 	function emitIndex() {
@@ -137,7 +164,9 @@
 	}
 
 	function onScroll() {
-		if (!dragging) emitIndex();
+		if (dragging || !trackEl) return;
+		slideBeforeEntriesChange = indexFromScroll();
+		emitIndex();
 	}
 
 	function onScrollEnd() {
@@ -150,8 +179,13 @@
 				entries.length === 0 ? 0 : Math.min(scrollIndex + 1, slideCount - 2);
 			scrollToSlide(startSlide, 'auto');
 			emitIndex();
-			lastEntriesLen = entries.length;
 		});
+	});
+
+	$effect.pre(() => {
+		void entries.length;
+		if (!trackEl || slideWidth() <= 0) return;
+		slideBeforeEntriesChange = indexFromScroll();
 	});
 
 	$effect(() => {
@@ -159,15 +193,28 @@
 		const len = entries.length;
 		if (target == null || !trackEl || len === 0) return;
 		const slide = Math.min(target + 1, len);
-		queueMicrotask(() => scrollToSlide(slide, 'smooth'));
+		requestAnimationFrame(() => {
+			scrollToSlide(slide, 'auto');
+			requestAnimationFrame(() => {
+				scrollToSlide(slide, 'auto');
+				onScrollRequestDone?.();
+			});
+		});
 	});
 
 	$effect(() => {
-		const len = entries.length;
-		if (len === 0 || !trackEl) return;
-		if (len === lastEntriesLen) return;
-		lastEntriesLen = len;
-		queueMicrotask(() => scrollToSlide(Math.min(scrollIndex + 1, len), 'auto'));
+		const next = entries;
+		const pendingScroll = scrollToIndex;
+		if (!trackEl) return;
+		const prev = previousEntries;
+		previousEntries = next;
+		if (!prev || pendingScroll != null || sameEntries(prev, next)) return;
+		const slide = slideBeforeEntriesChange;
+		queueMicrotask(() => {
+			if (scrollToIndex != null) return;
+			const destination = preservedSlide(prev, next, slide);
+			if (destination !== indexFromScroll()) scrollToSlide(destination, 'auto');
+		});
 	});
 </script>
 
@@ -235,6 +282,7 @@
 		display: flex;
 		overflow-x: auto;
 		overflow-y: hidden;
+		overflow-anchor: none;
 		scroll-snap-type: x proximity;
 		scroll-behavior: auto;
 		touch-action: pan-x;

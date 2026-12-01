@@ -1,0 +1,30 @@
+<?php
+declare(strict_types=1);
+
+function partnercheck_extract_view_box(string $body): ?string
+{
+	if (!preg_match('/viewBox\s*=\s*["\']([^"\']+)["\']/i', $body, $m)) {
+		return null;
+	}
+	return trim($m[1]);
+}
+
+/** Force responsive square root; fix legacy tall exports. Preserve large bleed viewBoxes. */
+function normalize_partnercheck_reading_svg(string $body): string
+{
+	if (!preg_match('/<svg\b/i', $body)) {
+		return $body;
+	}
+
+	$viewBox = partnercheck_extract_view_box($body) ?? '0 0 1080 1080';
+	if (preg_match('/^0\s+0\s+1080\s+1440$/i', $viewBox)) {
+		$viewBox = '0 180 1080 1080';
+	}
+
+	$root = sprintf(
+		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="%s" width="1080" height="1080" preserveAspectRatio="xMidYMid meet" style="width:100%%;height:100%%;display:block">',
+		$viewBox
+	);
+
+	return (string) preg_replace('/<svg\b[^>]*>/i', $root, $body, 1);
+}

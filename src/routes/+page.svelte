@@ -113,21 +113,15 @@
 		const inserted = insertEntry(leftEntries, entry, addAtStart);
 		leftEntries = inserted.entries;
 		rightEntries = inserted.entries;
-		leftScrollIndex = inserted.index;
-		rightScrollIndex = inserted.index;
-		leftContactIndex = inserted.index;
-		rightContactIndex = inserted.index;
 
 		if (addSide === 'left') {
+			leftScrollIndex = inserted.index;
+			leftContactIndex = inserted.index;
 			leftScrollTo = inserted.index;
-			queueMicrotask(() => {
-				leftScrollTo = null;
-			});
 		} else {
+			rightScrollIndex = inserted.index;
+			rightContactIndex = inserted.index;
 			rightScrollTo = inserted.index;
-			queueMicrotask(() => {
-				rightScrollTo = null;
-			});
 		}
 
 		trackEvent('ai-add-contact', { side: addSide, at_start: addAtStart });
@@ -138,6 +132,11 @@
 		leftContactIndex = index;
 		if (index >= 0) leftScrollIndex = index;
 		persistLeft();
+	}
+
+	function finishScrollRequest() {
+		leftScrollTo = null;
+		rightScrollTo = null;
 	}
 
 	function onRightIndexChange(index: number) {
@@ -240,6 +239,7 @@
 		void rightEntries.length;
 		void settingsOpen;
 		void answerOpen;
+		void answerLoading;
 		void addDialogOpen;
 		void canCompare;
 		void activePersona;
@@ -264,6 +264,7 @@
 	onLeftIndexChange={onLeftIndexChange}
 	onRightIndexChange={onRightIndexChange}
 	onAdd={openAddDialog}
+	onScrollRequestDone={finishScrollRequest}
 />
 
 <header class="top-bar">
@@ -293,6 +294,8 @@
 	<AnswerOverlay
 		text={answerText}
 		personaId={activePersona}
+		left={personA}
+		right={personB}
 		loading={answerLoading}
 		error={answerError}
 		onRetry={() => requestReading(activePersona!)}

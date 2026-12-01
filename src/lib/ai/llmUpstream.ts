@@ -1,3 +1,4 @@
+import { filterSelectableModels, isSelectableChatModel } from '#lib/ai/modelFilter';
 import type { LlmProxyRequest, ModelsProxyRequest } from '#lib/types/api';
 
 type ProviderId = import('#lib/types/api').ApiProvider;
@@ -246,12 +247,14 @@ export async function fetchModelsFromProvider(
       const id = fullName.replace(/^models\//, '').trim();
       if (!id || seen.has(id)) continue;
       if (/(?:embedding|imagen|veo|tts|aqa|robotics|audio|live|bisociative)/i.test(id)) continue;
+      const description = typeof m.description === 'string' ? m.description : '';
+      if (!isSelectableChatModel('gemini', id, { description })) continue;
       seen.add(id);
       const display = typeof m.displayName === 'string' && m.displayName.trim() ? m.displayName.trim() : id;
       models.push({ id, label: `${display} (${id})`, tier: classifyTier(id) });
     }
     models.sort((a, b) => a.id.localeCompare(b.id));
-    return { status: 200, ok: true, models };
+    return { status: 200, ok: true, models: filterSelectableModels('gemini', models) };
   }
 
   if (reqData.provider === 'anthropic') {
@@ -287,7 +290,7 @@ export async function fetchModelsFromProvider(
       const display = typeof m.display_name === 'string' && m.display_name.trim() ? m.display_name.trim() : id;
       models.push({ id, label: display === id ? id : `${display} (${id})`, tier: classifyTier(id) });
     }
-    return { status: 200, ok: true, models };
+    return { status: 200, ok: true, models: filterSelectableModels('anthropic', models) };
   }
 
   // OpenAI nebo OpenRouter / Custom OpenAI-compatible
@@ -334,6 +337,7 @@ export async function fetchModelsFromProvider(
         continue;
       }
     } else {
+      if (!isSelectableChatModel(reqData.provider, id)) continue;
       if (/(?:embedding|image|audio|tts|whisper|moderation|dall-e|flux|stable-diffusion)/i.test(id)) {
         continue;
       }
@@ -363,7 +367,12 @@ export async function fetchModelsFromProvider(
     models.sort((a, b) => a.id.localeCompare(b.id));
   }
 
-  return { status: 200, ok: true, models: models.slice(0, 120) };
+  const capped = models.slice(0, 120);
+  return {
+    status: 200,
+    ok: true,
+    models: filterSelectableModels(reqData.provider, capped)
+  };
 }
 
 export async function forwardToProvider(

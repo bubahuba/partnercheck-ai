@@ -3,6 +3,7 @@
 	RewriteEngine On
 	RewriteBase /ai/
 	RewriteRule ^index\.html$ - [L]
+	RewriteRule ^collection/ - [L]
 	RewriteCond %{REQUEST_FILENAME} !-f
 	RewriteCond %{REQUEST_FILENAME} !-d
 	RewriteRule . /ai/index.html [L]

@@ -1,0 +1,10 @@
+<IfModule mod_rewrite.c>
+	RewriteEngine On
+	# When deployed under https://partnercheck.huba.sk/ai/collection/
+	RewriteBase /ai/collection/
+	RewriteRule ^(\d+\.svg)$ serve-svg.php?f=$1 [L,QSA]
+</IfModule>
+
+<IfModule mod_headers.c>
+	Header set X-Content-Type-Options "nosniff"
+</IfModule>

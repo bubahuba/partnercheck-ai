@@ -14,6 +14,25 @@ export function trackEvent(name: string, params: Record<string, unknown> = {}): 
 	window.gtag('event', name, { app_surface: 'ai', ...params });
 }
 
+/** GA4 event parameter values are capped in reports; keep a generous slice for explorations / BigQuery. */
+const SHARE_READING_TEXT_MAX = 500;
+
+/** After a reading share card is prepared (upload + preview). */
+export function trackShareReading(params: {
+	persona: string;
+	readingText: string;
+	svgUrl: string | null;
+}): void {
+	const trimmed = params.readingText.trim();
+	trackEvent('ai-share', {
+		persona: params.persona,
+		reading_text: trimmed.slice(0, SHARE_READING_TEXT_MAX),
+		reading_length: trimmed.length,
+		svg_url: params.svgUrl ?? '',
+		svg_uploaded: Boolean(params.svgUrl)
+	});
+}
+
 /** SPA / base-path page view (initial load is also covered by gtag config in `app.html`). */
 export function trackPageView(pagePath?: string): void {
 	if (typeof window === 'undefined' || typeof window.gtag !== 'function') return;

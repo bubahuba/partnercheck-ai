@@ -1,3 +1,4 @@
+import { filterSelectableModels, isSelectableChatModel } from '#lib/ai/modelFilter';
 import type { ApiProvider, ApiSettings, FetchedModelOption, ProviderProfile } from '#lib/types/api';
 
 export const API_STORAGE_KEY = 'partnercheck_api_settings_v1';
@@ -17,7 +18,7 @@ export const PROVIDER_META: Record<ApiProvider, ProviderPresetMeta> = {
 		id: 'gemini',
 		label: 'Google Gemini',
 		keyPlaceholder: 'AIza...',
-		defaultModel: 'gemini-2.0-flash'
+		defaultModel: 'gemini-2.5-flash'
 	},
 	openai: {
 		id: 'openai',
@@ -35,7 +36,7 @@ export const PROVIDER_META: Record<ApiProvider, ProviderPresetMeta> = {
 		id: 'openrouter',
 		label: 'OpenRouter / Custom',
 		keyPlaceholder: 'sk-or-v1-... (optional for localhost)',
-		defaultModel: 'google/gemini-2.0-flash-001',
+		defaultModel: 'google/gemini-2.5-flash',
 		supportsBaseUrl: true,
 		defaultBaseUrl: 'https://openrouter.ai/api/v1/chat/completions'
 	},
@@ -96,7 +97,10 @@ export function createDefaultApiSettings(): ApiSettings {
 	};
 }
 
-function sanitizeFetchedModels(raw: unknown): FetchedModelOption[] | undefined {
+function sanitizeFetchedModels(
+	provider: ApiProvider,
+	raw: unknown
+): FetchedModelOption[] | undefined {
 	if (!Array.isArray(raw)) return undefined;
 	const out: FetchedModelOption[] = [];
 	for (const item of raw) {
@@ -105,9 +109,11 @@ function sanitizeFetchedModels(raw: unknown): FetchedModelOption[] | undefined {
 		if (typeof rec.id !== 'string' || !rec.id.trim()) continue;
 		const id = rec.id.trim();
 		const label = typeof rec.label === 'string' && rec.label.trim() ? rec.label.trim() : id;
+		if (!isSelectableChatModel(provider, id)) continue;
 		out.push({ id, label });
 	}
-	return out.length > 0 ? out : undefined;
+	const filtered = filterSelectableModels(provider, out);
+	return filtered.length > 0 ? filtered : undefined;
 }
 
 export function loadApiSettings(): ApiSettings {
@@ -128,17 +134,21 @@ export function loadApiSettings(): ApiSettings {
 		for (const provider of Object.keys(PROVIDER_META) as ApiProvider[]) {
 			const saved = savedProfiles?.[provider];
 			if (!saved) continue;
+			const savedModel =
+				typeof saved.model === 'string' && saved.model.trim() ? saved.model.trim() : profiles[provider].model;
+			const fetchedModels = sanitizeFetchedModels(provider, saved.fetchedModels);
+			let model = isSelectableChatModel(provider, savedModel) ? savedModel : PROVIDER_META[provider].defaultModel;
+			if (fetchedModels?.length && !fetchedModels.some((m) => m.id === model)) {
+				model = fetchedModels[0]?.id ?? model;
+			}
 			profiles[provider] = {
 				apiKey: typeof saved.apiKey === 'string' ? saved.apiKey : '',
-				model:
-					typeof saved.model === 'string' && saved.model.trim()
-						? saved.model.trim()
-						: profiles[provider].model,
+				model,
 				baseUrl:
 					typeof saved.baseUrl === 'string' && saved.baseUrl.trim()
 						? saved.baseUrl.trim()
 						: profiles[provider].baseUrl,
-				fetchedModels: sanitizeFetchedModels(saved.fetchedModels),
+				fetchedModels,
 				fetchedAt: typeof saved.fetchedAt === 'number' ? saved.fetchedAt : undefined
 			};
 		}

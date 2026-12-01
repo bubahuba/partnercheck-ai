@@ -13,6 +13,7 @@
 		onLeftIndexChange: (index: number) => void;
 		onRightIndexChange: (index: number) => void;
 		onAdd: (side: PaneSide, atStart: boolean) => void;
+		onScrollRequestDone?: () => void;
 	}
 
 	let {
@@ -25,7 +26,8 @@
 		innerRatio = 0.2,
 		onLeftIndexChange,
 		onRightIndexChange,
-		onAdd
+		onAdd,
+		onScrollRequestDone
 	}: Props = $props();
 </script>
 
@@ -36,6 +38,7 @@
 			scrollIndex={leftScrollIndex}
 			{innerRatio}
 			scrollToIndex={leftScrollTo}
+			{onScrollRequestDone}
 			phaseOffsetMs={0}
 			onIndexChange={onLeftIndexChange}
 			onAddStart={() => onAdd('left', true)}
@@ -48,6 +51,7 @@
 			scrollIndex={rightScrollIndex}
 			{innerRatio}
 			scrollToIndex={rightScrollTo}
+			{onScrollRequestDone}
 			phaseOffsetMs={2500}
 			onIndexChange={onRightIndexChange}
 			onAddStart={() => onAdd('right', true)}
