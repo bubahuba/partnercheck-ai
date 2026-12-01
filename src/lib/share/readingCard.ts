@@ -13,6 +13,7 @@ const PANEL_PAD_X = 54;
 const PANEL_PAD_TOP = 44;
 const PANEL_PAD_BOTTOM = 52;
 const PANEL_EDGE_MARGIN = 120;
+const HAIKU_PANEL_PAD_Y = 36;
 
 export interface ReadingCard {
 	svg: string;
@@ -131,9 +132,6 @@ interface CompositionLayout {
 	panelWidth: number;
 	panelHeight: number;
 	panelY: number;
-	textX: number;
-	textStart: number;
-	anchor: 'middle' | 'start';
 	bodySize: number;
 	lineHeight: number;
 	haiku: boolean;
@@ -146,22 +144,20 @@ function layoutComposition(viewport: number, text: string, haiku: boolean): Comp
 	const textWidth = panelWidth - PANEL_PAD_X * 2;
 	const lines = wrapText(text, textWidth, bodySize, haiku);
 	const textBlockHeight = Math.max(lineHeight, lines.length * lineHeight);
-	const naturalPanelHeight = Math.ceil(PANEL_PAD_TOP + textBlockHeight + PANEL_PAD_BOTTOM);
 	const maxPanelHeight = viewport - PANEL_EDGE_MARGIN * 2;
-	const panelHeight = Math.min(naturalPanelHeight, maxPanelHeight);
+	const naturalPanelHeight = haiku
+		? Math.ceil(HAIKU_PANEL_PAD_Y * 2 + textBlockHeight)
+		: Math.ceil(PANEL_PAD_TOP + textBlockHeight + PANEL_PAD_BOTTOM);
+	const panelHeight = haiku
+		? Math.min(naturalPanelHeight, maxPanelHeight)
+		: maxPanelHeight;
 	const panelY = Math.round((viewport - panelHeight) / 2);
-	const textX = haiku ? viewport / 2 : MARGIN_X + PANEL_PAD_X;
-	const anchor = haiku ? 'middle' : 'start';
-	const textStart = panelY + PANEL_PAD_TOP + bodySize;
 	return {
 		origin: BLEED,
 		viewport,
 		panelWidth,
 		panelHeight,
 		panelY,
-		textX,
-		textStart,
-		anchor,
 		bodySize,
 		lineHeight,
 		haiku
@@ -185,23 +181,28 @@ function colorPaneBleedMarkup(
   <rect x="${midX - 1}" y="0" width="2" height="${art}" fill="rgba(255,255,255,0.08)"/>`;
 }
 
-function compositionTspans(
-	text: string,
-	layout: CompositionLayout
-): string {
-	const panelWidth = layout.panelWidth;
-	const textWidth = panelWidth - PANEL_PAD_X * 2;
-	const lines = wrapText(text, textWidth, layout.bodySize, layout.haiku);
-	const ox = layout.origin;
-	const textX = ox + layout.textX;
-	const textStart = layout.origin + layout.textStart;
-	return lines
-		.map((line, index) => {
-			const dy = index === 0 ? 0 : layout.lineHeight;
-			const content = line ? xmlEscape(line) : ' ';
-			return `<tspan x="${textX}" dy="${dy}">${content}</tspan>`;
-		})
-		.join('');
+function haikuReadingBody(text: string, layout: CompositionLayout): string {
+	const normalized = text.replace(/\r\n/g, '\n').trim();
+	const body = normalized ? xmlEscape(normalized) : ' ';
+	const fontFamily = FONT.replace(/"/g, `'`);
+	const w = layout.panelWidth;
+	const h = layout.panelHeight;
+	const padX = PANEL_PAD_X;
+	return `<div xmlns="http://www.w3.org/1999/xhtml" style="box-sizing:border-box;width:${w}px;height:${h}px;margin:0;padding:${HAIKU_PANEL_PAD_Y}px ${padX}px;display:flex;align-items:center;justify-content:center;overflow:visible;font-family:${fontFamily};font-size:${layout.bodySize}px;line-height:1.45;font-weight:500;text-align:center;color:#f2f2f5;white-space:pre-wrap;overflow-wrap:break-word">${body}</div>`;
+}
+
+function scrollableReadingBody(text: string, layout: CompositionLayout): string {
+	const normalized = text.replace(/\r\n/g, '\n').trim();
+	const body = normalized ? xmlEscape(normalized) : ' ';
+	const fontFamily = FONT.replace(/"/g, `'`);
+	const w = layout.panelWidth;
+	const h = layout.panelHeight;
+	const pad = `${PANEL_PAD_TOP}px ${PANEL_PAD_X}px ${PANEL_PAD_BOTTOM}px`;
+	return `<div xmlns="http://www.w3.org/1999/xhtml" style="box-sizing:border-box;width:${w}px;height:${h}px;margin:0;padding:${pad};overflow:scroll;font-family:${fontFamily};font-size:${layout.bodySize}px;line-height:1.65;font-weight:400;text-align:left;color:#f2f2f5;white-space:pre-wrap;overflow-wrap:break-word">${body}</div>`;
+}
+
+function readingBodyHtml(text: string, layout: CompositionLayout): string {
+	return layout.haiku ? haikuReadingBody(text, layout) : scrollableReadingBody(text, layout);
 }
 
 export function svgToBase64(svg: string): string {
@@ -221,24 +222,19 @@ export function buildReadingCard(input: ReadingCardInput): ReadingCard {
 	const pane = colorPaneBleedMarkup(input.left, input.right, art, ox, layout.viewport);
 	const panelX = ox + MARGIN_X;
 	const panelY = ox + layout.panelY;
-	const tspans = compositionTspans(input.text, layout);
+	const scrollBody = readingBodyHtml(input.text, layout);
 
 	const vx = BLEED;
 	const vy = BLEED;
 	const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${VIEWPORT} ${VIEWPORT}" width="${VIEWPORT}" height="${VIEWPORT}" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block">
-  <defs>
-    <clipPath id="pc-reading-panel">
-      <rect x="${panelX}" y="${panelY}" width="${layout.panelWidth}" height="${layout.panelHeight}" rx="28"/>
-    </clipPath>
-  </defs>
   ${pane}
   <rect x="${ox}" y="${ox}" width="${layout.viewport}" height="${layout.viewport}" fill="rgba(0,0,0,0.42)"/>
   <text x="${ox + 48}" y="${ox + 72}" fill="#ffffff" font-family="${xmlEscape(FONT)}" font-size="32" font-weight="600">PartnerCheck</text>
-  <g clip-path="url(#pc-reading-panel)">
-    <rect x="${panelX}" y="${panelY}" width="${layout.panelWidth}" height="${layout.panelHeight}" rx="28" fill="rgba(18,18,22,0.88)" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
-    <text x="${ox + layout.textX}" y="${ox + layout.textStart}" text-anchor="${layout.anchor}" fill="#f2f2f5" font-family="${xmlEscape(FONT)}" font-size="${layout.bodySize}" font-weight="${layout.haiku ? 500 : 400}">${tspans}</text>
-  </g>
+  <rect x="${panelX}" y="${panelY}" width="${layout.panelWidth}" height="${layout.panelHeight}" rx="28" fill="rgba(18,18,22,0.88)" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
+  <foreignObject x="${panelX}" y="${panelY}" width="${layout.panelWidth}" height="${layout.panelHeight}">
+    ${scrollBody}
+  </foreignObject>
 </svg>`;
 
 	return {

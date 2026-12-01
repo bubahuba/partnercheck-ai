@@ -23,5 +23,6 @@ $svg = normalize_partnercheck_reading_svg((string) file_get_contents($path));
 
 header('Content-Type: image/svg+xml; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
-header('Cache-Control: public, max-age=3600');
+// Short cache: normalization (viewBox / scroll CSS) can evolve without stale serves.
+header('Cache-Control: public, max-age=300');
 echo $svg;

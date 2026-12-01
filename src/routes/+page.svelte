@@ -49,8 +49,12 @@
 	let answerText = $state('');
 	let answerLoading = $state(false);
 	let answerError = $state<string | null>(null);
+	let isFullscreen = $state(false);
 
 	const canCompare = $derived(leftContactIndex >= 0 && rightContactIndex >= 0);
+	const fullscreenSupported = $derived(
+		typeof document !== 'undefined' && typeof document.documentElement?.requestFullscreen === 'function'
+	);
 	const personA = $derived.by(() => {
 		if (leftContactIndex < 0) return null;
 		const entry = leftEntries[leftContactIndex];
@@ -153,6 +157,24 @@
 		answerLoading = false;
 	}
 
+	function syncFullscreenState() {
+		isFullscreen = Boolean(document.fullscreenElement);
+	}
+
+	async function toggleFullscreen() {
+		try {
+			if (!document.fullscreenElement) {
+				await document.documentElement.requestFullscreen();
+				trackEvent('ai-fullscreen-enter');
+			} else {
+				await document.exitFullscreen();
+				trackEvent('ai-fullscreen-exit');
+			}
+		} catch {
+			/* unsupported or denied */
+		}
+	}
+
 	async function requestReading(personaId: PersonaId) {
 		if (!personA || !personB) return;
 		if (!hasUsableApiKey(apiSettings)) {
@@ -231,6 +253,9 @@
 			};
 			window.addEventListener('pointerdown', run, true);
 		}
+
+		document.addEventListener('fullscreenchange', syncFullscreenState);
+		return () => document.removeEventListener('fullscreenchange', syncFullscreenState);
 	});
 
 	/** Re-apply Chrome UI translations after Svelte DOM updates (not on language pick — that’s async). */
@@ -269,16 +294,37 @@
 
 <header class="top-bar">
 	<h1 class="logo" data-translate-ui>PartnerCheck</h1>
-	<button
-		type="button"
-		class="gear"
-		data-translate-ui-aria
-		aria-label="API settings"
-		onclick={() => {
-			settingsOpen = true;
-			trackEvent('click-ai-settings');
-		}}>⚙</button
-	>
+	<div class="top-tools">
+		{#if fullscreenSupported}
+			<button
+				type="button"
+				class="top-btn"
+				data-translate-ui-aria
+				aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+				onclick={toggleFullscreen}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					{#if isFullscreen}
+						<path d="M9 5H5v4M5 15v4h4M15 5h4v4M19 15v4h-4" />
+					{:else}
+						<path d="M4 9V5h4M4 15v4h4M20 9V5h-4M20 15v4h-4" />
+					{/if}
+				</svg>
+			</button>
+		{/if}
+		<button
+			type="button"
+			class="top-btn top-btn-text"
+			data-translate-ui-aria
+			aria-label="API settings"
+			onclick={() => {
+				settingsOpen = true;
+				trackEvent('click-ai-settings');
+			}}
+		>
+			⚙
+		</button>
+	</div>
 </header>
 
 <div class="floating">
@@ -336,8 +382,16 @@
 		pointer-events: none;
 	}
 
-	.gear {
+	.top-tools {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
 		pointer-events: auto;
+	}
+
+	.top-btn {
+		display: grid;
+		place-items: center;
 		border: 1px solid rgba(255, 255, 255, 0.25);
 		background: rgba(0, 0, 0, 0.35);
 		color: #fff;
@@ -347,6 +401,17 @@
 		cursor: pointer;
 		font-size: 1rem;
 		backdrop-filter: blur(8px);
+		padding: 0;
+	}
+
+	.top-btn svg {
+		width: 1.15rem;
+		height: 1.15rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.8;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 
 	.floating {

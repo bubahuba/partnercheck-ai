@@ -9,7 +9,7 @@ function partnercheck_extract_view_box(string $body): ?string
 	return trim($m[1]);
 }
 
-/** Force responsive square root; fix legacy tall exports. Preserve offset center viewBoxes. */
+/** Square responsive root only; reading text scroll is inline on the foreignObject HTML group. */
 function normalize_partnercheck_reading_svg(string $body): string
 {
 	if (!preg_match('/<svg\b/i', $body)) {

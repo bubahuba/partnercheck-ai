@@ -26,7 +26,13 @@ if (!is_readable($path)) {
 }
 
 $svg = normalize_partnercheck_reading_svg((string) file_get_contents($path));
-$escaped = htmlspecialchars($svg, ENT_QUOTES | ENT_XML1 | ENT_SUBSTITUTE, 'UTF-8');
+
+if (!preg_match('/^\s*<\?xml|<svg[\s>]/i', $svg)) {
+	http_response_code(500);
+	header('Content-Type: text/plain; charset=utf-8');
+	echo 'Invalid SVG';
+	exit;
+}
 
 header('Content-Type: text/html; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -39,8 +45,9 @@ echo '<title>PartnerCheck reading</title>';
 echo '<style>';
 echo 'html,body{margin:0;height:100%;background:#0a0a0c;}';
 echo 'main{display:flex;align-items:center;justify-content:center;min-height:100%;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));box-sizing:border-box;}';
-echo '.frame{width:min(100vw,100vh);height:min(100vw,100vh);max-width:100%;max-height:100%;}';
-echo '.frame svg{display:block;width:100%;height:100%;}';
+echo '.frame{width:min(100vw,100vh);height:min(100vw,100vh);max-width:100%;max-height:100%;pointer-events:auto;}';
+echo '.frame svg{display:block;width:100%;height:100%;pointer-events:auto;}';
 echo '</style></head><body><main><div class="frame" aria-hidden="false">';
-echo $escaped;
+// Inline SVG (not escaped) so foreignObject scroll works in the viewer.
+echo $svg;
 echo '</div></main></body></html>';

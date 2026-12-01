@@ -234,7 +234,13 @@
 				<p class="status error">{shareError}</p>
 			{:else if previewSrc}
 				<div class="preview-wrap">
-					<img class="preview-img" src={previewSrc} alt="Reading" />
+					<object
+						class="preview-svg"
+						type="image/svg+xml"
+						data={previewSrc}
+						title="Reading"
+						aria-label="Reading"
+					></object>
 				</div>
 			{/if}
 
@@ -453,12 +459,12 @@
 		background: rgba(0, 0, 0, 0.25);
 	}
 
-	.preview-wrap img,
-	.preview-img {
+	.preview-wrap .preview-svg {
 		display: block;
 		width: 100%;
 		height: 100%;
-		object-fit: contain;
+		border: none;
+		pointer-events: auto;
 	}
 
 	.share-actions {
