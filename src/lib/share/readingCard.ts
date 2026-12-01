@@ -242,16 +242,14 @@ function readingBodySvg(
 		const innerH = panelHeight - HAIKU_PANEL_PAD_Y * 2;
 		const blockHeight = lines.length * lineHeight;
 		const blockTop = panelY + HAIKU_PANEL_PAD_Y + (innerH - blockHeight) / 2;
-		const startY = firstLineY(blockTop, lineHeight, bodySize);
 		const cx = panelX + panelWidth / 2;
-		const tspans = lines
-			.map(
-				(line, i) =>
-					`<tspan x="${cx}" dy="${i === 0 ? 0 : lineHeight}">${xmlEscape(line) || ' '}</tspan>`
-			)
-			.join('');
 		const dirAttr = rtl ? ' direction="rtl" unicode-bidi="plaintext"' : '';
-		return `<text x="${cx}" y="${startY}" text-anchor="middle" dominant-baseline="hanging" font-family="${fontFamily}" font-size="${bodySize}" font-weight="500" fill="#f2f2f5"${dirAttr}>${tspans}</text>`;
+		return lines
+			.map((line, i) => {
+				const cy = blockTop + i * lineHeight + lineHeight / 2;
+				return `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-family="${fontFamily}" font-size="${bodySize}" font-weight="500" fill="#f2f2f5"${dirAttr}>${xmlEscape(line) || ' '}</text>`;
+			})
+			.join('\n  ');
 	}
 
 	const innerHeight = panelHeight - PANEL_PAD_TOP - PANEL_PAD_BOTTOM;
@@ -325,26 +323,101 @@ export function buildReadingCard(input: ReadingCardInput): ReadingCard {
 	};
 }
 
-/** Object URL for share preview (same markup as PNG export). Revoke when done. */
+/** Object URL for responsive share preview (revoke when done). */
 export function readingCardPreviewObjectUrl(card: ReadingCard): string {
-	return URL.createObjectURL(new Blob([card.svgRaster], { type: 'image/svg+xml;charset=utf-8' }));
+	return URL.createObjectURL(new Blob([card.svg], { type: 'image/svg+xml;charset=utf-8' }));
 }
 
-async function readingCardToCanvas(card: ReadingCard): Promise<HTMLCanvasElement> {
+/** Light reading text (#f2f2f5) in the panel band — detects failed foreignObject rasterization. */
+function canvasPanelShowsReadingText(ctx: CanvasRenderingContext2D, width: number, height: number): boolean {
+	const x0 = Math.round(width * 0.32);
+	const y0 = Math.round(height * 0.36);
+	const w = Math.round(width * 0.36);
+	const h = Math.round(height * 0.28);
+	const { data } = ctx.getImageData(x0, y0, w, h);
+	for (let i = 0; i < data.length; i += 4) {
+		const r = data[i]!;
+		const g = data[i + 1]!;
+		const b = data[i + 2]!;
+		if (r > 200 && g > 200 && b > 200) return true;
+	}
+	return false;
+}
+
+async function waitForSvgPaint(): Promise<void> {
+	if (document.fonts?.ready) await document.fonts.ready;
+	await new Promise<void>((resolve) => {
+		requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+	});
+}
+
+async function drawSvgStringToCanvas(
+	svgMarkup: string,
+	width: number,
+	height: number,
+	context: CanvasRenderingContext2D
+): Promise<void> {
 	const image = new Image();
 	image.decoding = 'sync';
-	const dataUrl = `data:image/svg+xml;base64,${svgToBase64(card.svgRaster)}`;
+	const dataUrl = `data:image/svg+xml;base64,${svgToBase64(svgMarkup)}`;
 	await new Promise<void>((resolve, reject) => {
 		image.onload = () => resolve();
 		image.onerror = () => reject(new Error('Could not draw the reading image.'));
 		image.src = dataUrl;
 	});
+	context.drawImage(image, 0, 0, width, height);
+}
+
+/**
+ * Rasterize the card: mounted SVG + `drawImage(svgElement)` keeps `foreignObject` layout;
+ * fall back to the native-text SVG when the browser only paints via an `<img>` data URL.
+ */
+async function readingCardToCanvas(card: ReadingCard): Promise<HTMLCanvasElement> {
 	const canvas = document.createElement('canvas');
 	canvas.width = card.width;
 	canvas.height = card.height;
 	const context = canvas.getContext('2d');
 	if (!context) throw new Error('Could not draw the reading image.');
-	context.drawImage(image, 0, 0, card.width, card.height);
+
+	const host = document.createElement('div');
+	host.setAttribute('aria-hidden', 'true');
+	host.style.cssText =
+		'position:fixed;left:-99999px;top:0;width:0;height:0;overflow:hidden;visibility:hidden';
+	const parsed = new DOMParser().parseFromString(card.svg, 'image/svg+xml');
+	if (parsed.querySelector('parsererror')) {
+		throw new Error('Invalid reading SVG.');
+	}
+	const root = parsed.documentElement;
+	root.setAttribute('width', String(card.width));
+	root.setAttribute('height', String(card.height));
+	host.appendChild(root);
+	document.body.appendChild(host);
+
+	try {
+		await waitForSvgPaint();
+		const svgNode = host.querySelector('svg');
+		let painted = false;
+		if (svgNode) {
+			try {
+				context.drawImage(svgNode as unknown as CanvasImageSource, 0, 0, card.width, card.height);
+				painted = canvasPanelShowsReadingText(context, card.width, card.height);
+			} catch {
+				painted = false;
+			}
+		}
+		if (!painted) {
+			context.clearRect(0, 0, card.width, card.height);
+			await drawSvgStringToCanvas(card.svg, card.width, card.height, context);
+			painted = canvasPanelShowsReadingText(context, card.width, card.height);
+		}
+		if (!painted) {
+			context.clearRect(0, 0, card.width, card.height);
+			await drawSvgStringToCanvas(card.svgRaster, card.width, card.height, context);
+		}
+	} finally {
+		host.remove();
+	}
+
 	return canvas;
 }
 
