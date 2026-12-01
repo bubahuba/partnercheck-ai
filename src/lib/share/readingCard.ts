@@ -221,6 +221,11 @@ function readingBodyHtml(text: string, layout: CompositionLayout, rtl: boolean):
 		: scrollableReadingBody(text, layout, rtl);
 }
 
+/** Half-leading above the first glyph so native `<text>` aligns with the foreignObject body. */
+function firstLineY(panelTop: number, lineHeight: number, bodySize: number): number {
+	return panelTop + (lineHeight - bodySize) / 2;
+}
+
 function readingBodySvg(
 	text: string,
 	layout: CompositionLayout,
@@ -234,8 +239,10 @@ function readingBodySvg(
 	const { lineHeight, bodySize, panelWidth, panelHeight, haiku } = layout;
 
 	if (haiku) {
+		const innerH = panelHeight - HAIKU_PANEL_PAD_Y * 2;
 		const blockHeight = lines.length * lineHeight;
-		const startY = panelY + (panelHeight - blockHeight) / 2;
+		const blockTop = panelY + HAIKU_PANEL_PAD_Y + (innerH - blockHeight) / 2;
+		const startY = firstLineY(blockTop, lineHeight, bodySize);
 		const cx = panelX + panelWidth / 2;
 		const tspans = lines
 			.map(
@@ -252,7 +259,7 @@ function readingBodySvg(
 	const visibleLines = lines.slice(0, maxLines);
 	const textX = rtl ? panelX + panelWidth - PANEL_PAD_X : panelX + PANEL_PAD_X;
 	const anchor = rtl ? 'end' : 'start';
-	const startY = panelY + PANEL_PAD_TOP;
+	const startY = firstLineY(panelY + PANEL_PAD_TOP, lineHeight, bodySize);
 	const dirAttr = rtl ? ' direction="rtl" unicode-bidi="plaintext"' : '';
 	const tspans = visibleLines
 		.map(
@@ -318,9 +325,9 @@ export function buildReadingCard(input: ReadingCardInput): ReadingCard {
 	};
 }
 
-/** Object URL for responsive preview in `<img src="…">` (revoke when done). */
+/** Object URL for share preview (same markup as PNG export). Revoke when done. */
 export function readingCardPreviewObjectUrl(card: ReadingCard): string {
-	return URL.createObjectURL(new Blob([card.svg], { type: 'image/svg+xml;charset=utf-8' }));
+	return URL.createObjectURL(new Blob([card.svgRaster], { type: 'image/svg+xml;charset=utf-8' }));
 }
 
 async function readingCardToCanvas(card: ReadingCard): Promise<HTMLCanvasElement> {
