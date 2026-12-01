@@ -9,16 +9,18 @@ function partnercheck_extract_view_box(string $body): ?string
 	return trim($m[1]);
 }
 
-/** Force responsive square root; fix legacy tall exports. Preserve large bleed viewBoxes. */
+/** Force responsive square root; fix legacy tall exports. Preserve offset center viewBoxes. */
 function normalize_partnercheck_reading_svg(string $body): string
 {
 	if (!preg_match('/<svg\b/i', $body)) {
 		return $body;
 	}
 
-	$viewBox = partnercheck_extract_view_box($body) ?? '0 0 1080 1080';
+	$viewBox = partnercheck_extract_view_box($body) ?? '1080 1080 1080 1080';
 	if (preg_match('/^0\s+0\s+1080\s+1440$/i', $viewBox)) {
 		$viewBox = '0 180 1080 1080';
+	} elseif (preg_match('/^0\s+0\s+3240\s+3240$/i', $viewBox)) {
+		$viewBox = '1080 1080 1080 1080';
 	}
 
 	$root = sprintf(

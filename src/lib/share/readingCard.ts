@@ -223,8 +223,10 @@ export function buildReadingCard(input: ReadingCardInput): ReadingCard {
 	const panelY = ox + layout.panelY;
 	const tspans = compositionTspans(input.text, layout);
 
+	const vx = BLEED;
+	const vy = BLEED;
 	const svg = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${art} ${art}" width="${VIEWPORT}" height="${VIEWPORT}" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${VIEWPORT} ${VIEWPORT}" width="${VIEWPORT}" height="${VIEWPORT}" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block">
   <defs>
     <clipPath id="pc-reading-panel">
       <rect x="${panelX}" y="${panelY}" width="${layout.panelWidth}" height="${layout.panelHeight}" rx="28"/>
