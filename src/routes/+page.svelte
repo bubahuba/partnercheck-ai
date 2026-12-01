@@ -20,7 +20,7 @@
 	import DualPaneView from '#lib/components/DualPaneView.svelte';
 	import PersonaPicker from '#lib/components/PersonaPicker.svelte';
 	import { applyChromeUiTranslation, refreshChromeUiTranslation } from '#lib/i18n/chromeTranslator';
-	import { trackEvent } from '#lib/analytics';
+	import { trackEvent, trackLlmOutcome } from '#lib/analytics';
 	import { bootstrapPanesFromStorageAndUrl, persistSharedState } from '#lib/services/columnStorage';
 	import type { ColumnEntry, PaneSide } from '#lib/types/contact';
 	import type { ApiSettings, PersonaId } from '#lib/types/api';
@@ -212,7 +212,12 @@
 			answerError = err instanceof Error ? err.message : String(err);
 		} finally {
 			answerLoading = false;
-			trackEvent(llmFailed ? 'ai-llm-error' : 'ai-llm-success', { persona: personaId });
+			trackLlmOutcome({
+				success: !llmFailed,
+				persona: personaId,
+				readingText: answerText,
+				errorMessage: answerError ?? undefined
+			});
 		}
 	}
 
