@@ -293,7 +293,14 @@
 />
 
 <header class="top-bar">
-	<h1 class="logo" data-translate-ui>PartnerCheck</h1>
+	<h1 class="logo">
+		<a
+			href="https://partnercheck.huba.sk/"
+			target="_blank"
+			rel="noopener noreferrer"
+			data-translate-ui
+		>PartnerCheck</a>
+	</h1>
 	<div class="top-tools">
 		{#if fullscreenSupported}
 			<button
@@ -377,9 +384,19 @@
 		font-size: 1rem;
 		font-weight: 600;
 		letter-spacing: -0.02em;
+		pointer-events: none;
+	}
+
+	.logo a {
 		color: rgba(255, 255, 255, 0.92);
 		text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
-		pointer-events: none;
+		text-decoration: none;
+		pointer-events: auto;
+	}
+
+	.logo a:hover {
+		text-decoration: underline;
+		text-underline-offset: 0.15em;
 	}
 
 	.top-tools {

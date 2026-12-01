@@ -9,6 +9,7 @@ node_modules
 /.svelte-kit
 /build
 /deploy
+/static/collection/
 
 # OS
 .DS_Store
