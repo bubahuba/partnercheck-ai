@@ -16,8 +16,8 @@ export default defineConfig({
 			}),
 			paths: {
 				base: APP_BASE,
-				/** Relative asset URLs survive subfolder deploy; pair with trailing slash or nginx redirect. */
-				relative: true
+				/** Absolute /ai/_app/… URLs (works when the page URL is /ai or /ai/). */
+				relative: false
 			},
 			prerender: {
 				entries: ['*']

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
-	import { loadOutputLanguage } from '#lib/ai/apiSettings';
+	import { isRtlOutputLanguage, loadOutputLanguage } from '#lib/ai/apiSettings';
 	import type { PersonColorProfile } from '#lib/color/phoneColor';
 	import { refreshChromeUiTranslation } from '#lib/i18n/chromeTranslator';
 	import { buildReadingCard, readingCardPreviewObjectUrl } from '#lib/share/readingCard';
@@ -84,11 +84,13 @@
 		copied = null;
 		copyError = null;
 		try {
+			const outputLang = loadOutputLanguage();
 			const card = buildReadingCard({
 				left,
 				right,
 				text,
-				haiku: personaId === 'haiku'
+				haiku: personaId === 'haiku',
+				rtl: isRtlOutputLanguage(outputLang)
 			});
 			svgBase64 = card.svgBase64;
 			previewObjectUrl = readingCardPreviewObjectUrl(card);

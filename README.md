@@ -53,7 +53,14 @@ npm run build
 
 Deploy **the contents of** `build/` into the server directory behind **`https://partnercheck.huba.sk/ai/`** — so you have `/ai/index.html`, `/ai/_app/...`, not `/ai/build/index.html`.
 
-The live host uses **nginx** (not Apache). `.htaccess` in `static/` is ignored there; use [`deploy/nginx-partnercheck-ai.conf`](deploy/nginx-partnercheck-ai.conf), especially:
+**Apache (site root):** merge rules from [`deploy/htaccess-root-combined.example`](deploy/htaccess-root-combined.example). Use `RedirectMatch ^/ai$` and `RewriteCond %{REQUEST_URI} ^/ai$` — plain `RewriteRule ^ai$` often never runs when `/ai` is a directory (403).
+
+Check who serves the site: `curl -sI https://partnercheck.huba.sk/ai | grep -i server`
+
+- **`server: nginx`** — `.htaccess` is **not used**. Add only in nginx:
+- **`server: Apache`** — use the htaccess example above.
+
+[`deploy/nginx-partnercheck-ai.conf`](deploy/nginx-partnercheck-ai.conf), especially:
 
 - `location = /ai { return 301 /ai/; }` — without this, **`https://partnercheck.huba.sk/ai`** (no trailing slash) returns **403 Forbidden** while **`/ai/`** works.
 

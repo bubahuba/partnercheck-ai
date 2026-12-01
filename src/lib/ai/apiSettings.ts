@@ -74,6 +74,12 @@ export const OUTPUT_LANGUAGES = [
 
 export type OutputLanguageCode = (typeof OUTPUT_LANGUAGES)[number]['code'];
 
+const RTL_OUTPUT_LANGUAGE_CODES = new Set<OutputLanguageCode>(['ar', 'he']);
+
+export function isRtlOutputLanguage(code: OutputLanguageCode): boolean {
+	return RTL_OUTPUT_LANGUAGE_CODES.has(code);
+}
+
 function emptyProfile(provider: ApiProvider): ProviderProfile {
 	const meta = PROVIDER_META[provider];
 	return {

@@ -28,6 +28,8 @@ export interface ReadingCardInput {
 	right: PersonColorProfile;
 	text: string;
 	haiku: boolean;
+	/** When true, reading text uses CSS `direction: rtl` (Arabic, Hebrew). */
+	rtl?: boolean;
 }
 
 function xmlEscape(value: string): string {
@@ -181,28 +183,40 @@ function colorPaneBleedMarkup(
   <rect x="${midX - 1}" y="0" width="2" height="${art}" fill="rgba(255,255,255,0.08)"/>`;
 }
 
-function haikuReadingBody(text: string, layout: CompositionLayout): string {
+function readingTextDirectionCss(rtl: boolean, haiku: boolean): string {
+	if (!rtl) {
+		return haiku ? 'text-align:center;' : 'text-align:left;';
+	}
+	const dir = 'direction:rtl;unicode-bidi:plaintext;';
+	return haiku ? `${dir}text-align:center;` : `${dir}text-align:right;`;
+}
+
+function haikuReadingBody(text: string, layout: CompositionLayout, rtl: boolean): string {
 	const normalized = text.replace(/\r\n/g, '\n').trim();
 	const body = normalized ? xmlEscape(normalized) : ' ';
 	const fontFamily = FONT.replace(/"/g, `'`);
 	const w = layout.panelWidth;
 	const h = layout.panelHeight;
 	const padX = PANEL_PAD_X;
-	return `<div xmlns="http://www.w3.org/1999/xhtml" style="box-sizing:border-box;width:${w}px;height:${h}px;margin:0;padding:${HAIKU_PANEL_PAD_Y}px ${padX}px;display:flex;align-items:center;justify-content:center;overflow:visible;font-family:${fontFamily};font-size:${layout.bodySize}px;line-height:1.45;font-weight:500;text-align:center;color:#f2f2f5;white-space:pre-wrap;overflow-wrap:break-word">${body}</div>`;
+	const textDir = readingTextDirectionCss(rtl, true);
+	return `<div xmlns="http://www.w3.org/1999/xhtml" style="box-sizing:border-box;width:${w}px;height:${h}px;margin:0;padding:${HAIKU_PANEL_PAD_Y}px ${padX}px;display:flex;align-items:center;justify-content:center;overflow:visible;font-family:${fontFamily};font-size:${layout.bodySize}px;line-height:1.45;font-weight:500;${textDir}color:#f2f2f5;white-space:pre-wrap;overflow-wrap:break-word">${body}</div>`;
 }
 
-function scrollableReadingBody(text: string, layout: CompositionLayout): string {
+function scrollableReadingBody(text: string, layout: CompositionLayout, rtl: boolean): string {
 	const normalized = text.replace(/\r\n/g, '\n').trim();
 	const body = normalized ? xmlEscape(normalized) : ' ';
 	const fontFamily = FONT.replace(/"/g, `'`);
 	const w = layout.panelWidth;
 	const h = layout.panelHeight;
 	const pad = `${PANEL_PAD_TOP}px ${PANEL_PAD_X}px ${PANEL_PAD_BOTTOM}px`;
-	return `<div xmlns="http://www.w3.org/1999/xhtml" style="box-sizing:border-box;width:${w}px;height:${h}px;margin:0;padding:${pad};overflow:scroll;font-family:${fontFamily};font-size:${layout.bodySize}px;line-height:1.65;font-weight:400;text-align:left;color:#f2f2f5;white-space:pre-wrap;overflow-wrap:break-word">${body}</div>`;
+	const textDir = readingTextDirectionCss(rtl, false);
+	return `<div xmlns="http://www.w3.org/1999/xhtml" style="box-sizing:border-box;width:${w}px;height:${h}px;margin:0;padding:${pad};overflow:scroll;font-family:${fontFamily};font-size:${layout.bodySize}px;line-height:1.65;font-weight:400;${textDir}color:#f2f2f5;white-space:pre-wrap;overflow-wrap:break-word">${body}</div>`;
 }
 
-function readingBodyHtml(text: string, layout: CompositionLayout): string {
-	return layout.haiku ? haikuReadingBody(text, layout) : scrollableReadingBody(text, layout);
+function readingBodyHtml(text: string, layout: CompositionLayout, rtl: boolean): string {
+	return layout.haiku
+		? haikuReadingBody(text, layout, rtl)
+		: scrollableReadingBody(text, layout, rtl);
 }
 
 export function svgToBase64(svg: string): string {
@@ -222,7 +236,8 @@ export function buildReadingCard(input: ReadingCardInput): ReadingCard {
 	const pane = colorPaneBleedMarkup(input.left, input.right, art, ox, layout.viewport);
 	const panelX = ox + MARGIN_X;
 	const panelY = ox + layout.panelY;
-	const scrollBody = readingBodyHtml(input.text, layout);
+	const rtl = input.rtl === true;
+	const scrollBody = readingBodyHtml(input.text, layout, rtl);
 
 	const vx = BLEED;
 	const vy = BLEED;
