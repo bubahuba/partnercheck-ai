@@ -17,6 +17,8 @@ const HAIKU_PANEL_PAD_Y = 36;
 
 export interface ReadingCard {
 	svg: string;
+	/** Same art as `svg` but uses native `<text>` (no `foreignObject`) so canvas export is allowed. */
+	svgRaster: string;
 	width: number;
 	height: number;
 	/** Base64 of the UTF-8 SVG, without a data-URL prefix. */
@@ -219,6 +221,67 @@ function readingBodyHtml(text: string, layout: CompositionLayout, rtl: boolean):
 		: scrollableReadingBody(text, layout, rtl);
 }
 
+function readingBodySvg(
+	text: string,
+	layout: CompositionLayout,
+	panelX: number,
+	panelY: number,
+	rtl: boolean
+): string {
+	const textWidth = layout.panelWidth - PANEL_PAD_X * 2;
+	const lines = wrapText(text, textWidth, layout.bodySize, layout.haiku);
+	const fontFamily = xmlEscape(FONT);
+	const { lineHeight, bodySize, panelWidth, panelHeight, haiku } = layout;
+
+	if (haiku) {
+		const blockHeight = lines.length * lineHeight;
+		const startY = panelY + (panelHeight - blockHeight) / 2;
+		const cx = panelX + panelWidth / 2;
+		const tspans = lines
+			.map(
+				(line, i) =>
+					`<tspan x="${cx}" dy="${i === 0 ? 0 : lineHeight}">${xmlEscape(line) || ' '}</tspan>`
+			)
+			.join('');
+		const dirAttr = rtl ? ' direction="rtl" unicode-bidi="plaintext"' : '';
+		return `<text x="${cx}" y="${startY}" text-anchor="middle" dominant-baseline="hanging" font-family="${fontFamily}" font-size="${bodySize}" font-weight="500" fill="#f2f2f5"${dirAttr}>${tspans}</text>`;
+	}
+
+	const innerHeight = panelHeight - PANEL_PAD_TOP - PANEL_PAD_BOTTOM;
+	const maxLines = Math.max(1, Math.floor(innerHeight / lineHeight));
+	const visibleLines = lines.slice(0, maxLines);
+	const textX = rtl ? panelX + panelWidth - PANEL_PAD_X : panelX + PANEL_PAD_X;
+	const anchor = rtl ? 'end' : 'start';
+	const startY = panelY + PANEL_PAD_TOP;
+	const dirAttr = rtl ? ' direction="rtl" unicode-bidi="plaintext"' : '';
+	const tspans = visibleLines
+		.map(
+			(line, i) =>
+				`<tspan x="${textX}" dy="${i === 0 ? 0 : lineHeight}">${xmlEscape(line) || ' '}</tspan>`
+		)
+		.join('');
+	return `<text x="${textX}" y="${startY}" text-anchor="${anchor}" dominant-baseline="hanging" font-family="${fontFamily}" font-size="${bodySize}" font-weight="400" fill="#f2f2f5"${dirAttr}>${tspans}</text>`;
+}
+
+function composeReadingCardSvg(
+	pane: string,
+	ox: number,
+	panelX: number,
+	panelY: number,
+	layout: CompositionLayout,
+	bodyMarkup: string
+): string {
+	const vx = BLEED;
+	const vy = BLEED;
+	return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${VIEWPORT} ${VIEWPORT}" width="${VIEWPORT}" height="${VIEWPORT}" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block">
+  ${pane}
+  <text x="${ox + 48}" y="${ox + 72}" fill="#ffffff" font-family="${xmlEscape(FONT)}" font-size="32" font-weight="600">PartnerCheck</text>
+  <rect x="${panelX}" y="${panelY}" width="${layout.panelWidth}" height="${layout.panelHeight}" rx="28" fill="rgba(18,18,22,0.88)" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
+  ${bodyMarkup}
+</svg>`;
+}
+
 export function svgToBase64(svg: string): string {
 	const bytes = new TextEncoder().encode(svg);
 	let binary = '';
@@ -238,21 +301,17 @@ export function buildReadingCard(input: ReadingCardInput): ReadingCard {
 	const panelY = ox + layout.panelY;
 	const rtl = input.rtl === true;
 	const scrollBody = readingBodyHtml(input.text, layout, rtl);
-
-	const vx = BLEED;
-	const vy = BLEED;
-	const svg = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${VIEWPORT} ${VIEWPORT}" width="${VIEWPORT}" height="${VIEWPORT}" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block">
-  ${pane}
-  <text x="${ox + 48}" y="${ox + 72}" fill="#ffffff" font-family="${xmlEscape(FONT)}" font-size="32" font-weight="600">PartnerCheck</text>
-  <rect x="${panelX}" y="${panelY}" width="${layout.panelWidth}" height="${layout.panelHeight}" rx="28" fill="rgba(18,18,22,0.88)" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
-  <foreignObject x="${panelX}" y="${panelY}" width="${layout.panelWidth}" height="${layout.panelHeight}">
+	const bodyPreview = `<foreignObject x="${panelX}" y="${panelY}" width="${layout.panelWidth}" height="${layout.panelHeight}">
     ${scrollBody}
-  </foreignObject>
-</svg>`;
+  </foreignObject>`;
+	const bodyRaster = readingBodySvg(input.text, layout, panelX, panelY, rtl);
+
+	const svg = composeReadingCardSvg(pane, ox, panelX, panelY, layout, bodyPreview);
+	const svgRaster = composeReadingCardSvg(pane, ox, panelX, panelY, layout, bodyRaster);
 
 	return {
 		svg,
+		svgRaster,
 		width: VIEWPORT,
 		height: VIEWPORT,
 		svgBase64: svgToBase64(svg)
@@ -264,25 +323,35 @@ export function readingCardPreviewObjectUrl(card: ReadingCard): string {
 	return URL.createObjectURL(new Blob([card.svg], { type: 'image/svg+xml;charset=utf-8' }));
 }
 
+async function readingCardToCanvas(card: ReadingCard): Promise<HTMLCanvasElement> {
+	const image = new Image();
+	image.decoding = 'sync';
+	const dataUrl = `data:image/svg+xml;base64,${svgToBase64(card.svgRaster)}`;
+	await new Promise<void>((resolve, reject) => {
+		image.onload = () => resolve();
+		image.onerror = () => reject(new Error('Could not draw the reading image.'));
+		image.src = dataUrl;
+	});
+	const canvas = document.createElement('canvas');
+	canvas.width = card.width;
+	canvas.height = card.height;
+	const context = canvas.getContext('2d');
+	if (!context) throw new Error('Could not draw the reading image.');
+	context.drawImage(image, 0, 0, card.width, card.height);
+	return canvas;
+}
+
+export async function readingCardPngBlob(card: ReadingCard): Promise<Blob> {
+	const canvas = await readingCardToCanvas(card);
+	return new Promise((resolve, reject) => {
+		canvas.toBlob((blob) => {
+			if (blob) resolve(blob);
+			else reject(new Error('Could not encode the reading image.'));
+		}, 'image/png');
+	});
+}
+
 export async function readingCardPngDataUrl(card: ReadingCard): Promise<string> {
-	const blob = new Blob([card.svg], { type: 'image/svg+xml;charset=utf-8' });
-	const url = URL.createObjectURL(blob);
-	try {
-		const image = new Image();
-		image.decoding = 'sync';
-		await new Promise<void>((resolve, reject) => {
-			image.onload = () => resolve();
-			image.onerror = () => reject(new Error('Could not draw the reading image.'));
-			image.src = url;
-		});
-		const canvas = document.createElement('canvas');
-		canvas.width = card.width;
-		canvas.height = card.height;
-		const context = canvas.getContext('2d');
-		if (!context) throw new Error('Could not draw the reading image.');
-		context.drawImage(image, 0, 0, card.width, card.height);
-		return canvas.toDataURL('image/png');
-	} finally {
-		URL.revokeObjectURL(url);
-	}
+	const canvas = await readingCardToCanvas(card);
+	return canvas.toDataURL('image/png');
 }

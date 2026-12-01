@@ -4,7 +4,12 @@
 	import { isRtlOutputLanguage, loadOutputLanguage } from '#lib/ai/apiSettings';
 	import type { PersonColorProfile } from '#lib/color/phoneColor';
 	import { refreshChromeUiTranslation } from '#lib/i18n/chromeTranslator';
-	import { buildReadingCard, readingCardPreviewObjectUrl } from '#lib/share/readingCard';
+	import {
+		buildReadingCard,
+		type ReadingCard,
+		readingCardPngBlob,
+		readingCardPreviewObjectUrl
+	} from '#lib/share/readingCard';
 	import { trackShareReading } from '#lib/analytics';
 	import { absoluteShareUrl, uploadReadingSvg } from '#lib/share/uploadReadingSvg';
 	import type { PersonaId } from '#lib/types/api';
@@ -35,7 +40,7 @@
 	let shareBusy = $state(false);
 	let shareError = $state<string | null>(null);
 	let previewObjectUrl = $state<string | null>(null);
-	let svgBase64 = $state<string | null>(null);
+	let shareCard = $state<ReadingCard | null>(null);
 	let shareImagePath = $state<string | null>(null);
 	let shareLinkError = $state<string | null>(null);
 	let copied = $state<'text' | 'image' | 'link' | null>(null);
@@ -78,7 +83,7 @@
 		shareBusy = true;
 		shareError = null;
 		revokePreviewUrl();
-		svgBase64 = null;
+		shareCard = null;
 		shareImagePath = null;
 		shareLinkError = null;
 		copied = null;
@@ -92,7 +97,7 @@
 				haiku: personaId === 'haiku',
 				rtl: isRtlOutputLanguage(outputLang)
 			});
-			svgBase64 = card.svgBase64;
+			shareCard = card;
 			previewObjectUrl = readingCardPreviewObjectUrl(card);
 			const uploaded = await uploadReadingSvg(card.svg).catch((err: unknown) => {
 				shareLinkError = err instanceof Error ? err.message : String(err);
@@ -134,9 +139,10 @@
 	}
 
 	async function copyImage() {
-		if (!svgBase64) return;
+		if (!shareCard) return;
 		try {
-			await navigator.clipboard.writeText(svgBase64);
+			const png = await readingCardPngBlob(shareCard);
+			await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
 			markCopied('image');
 		} catch (err) {
 			copyError = err instanceof Error ? err.message : String(err);
@@ -274,7 +280,7 @@
 						class="action-btn"
 						data-translate-ui-aria
 						aria-label="Copy image"
-						disabled={!svgBase64}
+						disabled={!shareCard}
 						onclick={copyImage}
 					>
 						<svg viewBox="0 0 24 24" aria-hidden="true">
