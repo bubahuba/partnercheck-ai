@@ -117,6 +117,48 @@ export function profileFromColorValue(outerValue: number): PersonColorProfile {
 	};
 }
 
+/** Shortest turn around the wheel, 0–180. */
+export function hueSeparation(a: number, b: number): number {
+	const d = Math.abs(a - b) % 360;
+	return Math.min(d, 360 - d);
+}
+
+export type HueLinkKind = 'similar' | 'complementary' | 'gray' | 'other';
+
+const LOW_CHROMA = 12;
+
+/** Similar within 30°, complementary within 30° of the opposite, or a gray matching anything. All three are matches. */
+export function classifyHueLink(
+	a: Hsl,
+	b: Hsl
+): { kind: HueLinkKind; separation: number } {
+	const separation = Math.round(hueSeparation(a.h, b.h) * 10) / 10;
+	if (a.s < LOW_CHROMA || b.s < LOW_CHROMA) return { kind: 'gray', separation };
+	if (separation <= 30) return { kind: 'similar', separation };
+	if (separation >= 150) return { kind: 'complementary', separation };
+	return { kind: 'other', separation };
+}
+
+export interface HuePairing {
+	label: string;
+	kind: HueLinkKind;
+	separation: number;
+}
+
+/** Outer/outer, inner/inner, and both cross pairings. Complementary and gray both count as matches. */
+export function pairHueLinks(a: PersonColorProfile, b: PersonColorProfile): HuePairing[] {
+	const pairs: [string, Hsl, Hsl][] = [
+		['Left outer × Right outer', a.outerHsl, b.outerHsl],
+		['Left inner × Right inner', a.innerHsl, b.innerHsl],
+		['Left outer × Right inner', a.outerHsl, b.innerHsl],
+		['Left inner × Right outer', a.innerHsl, b.outerHsl]
+	];
+	return pairs.map(([label, left, right]) => {
+		const link = classifyHueLink(left, right);
+		return { label, kind: link.kind, separation: link.separation };
+	});
+}
+
 export function profileFromPhone(phone: string): PersonColorProfile | null {
 	const value = colorValueFromPhone(phone);
 	if (value === null) return null;

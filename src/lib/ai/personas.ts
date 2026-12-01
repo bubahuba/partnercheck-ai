@@ -1,5 +1,6 @@
 import { OUTPUT_LANGUAGES, type OutputLanguageCode } from '#lib/ai/apiSettings';
-import type { PersonColorProfile } from '#lib/color/phoneColor';
+import { COLOR_STUDIES } from '#lib/ai/colorStudies';
+import { pairHueLinks, type PersonColorProfile } from '#lib/color/phoneColor';
 import type { PersonaId } from '#lib/types/api';
 
 export interface ColorPairContext {
@@ -17,7 +18,9 @@ const SHARED_RULES = `Rules:
 - These two columns are a romantic partnership, usually a man and a woman, sometimes two people of the same sex. You do not know which palette belongs to which gender. A soft, pink, or pastel palette can belong to the man. A hard, dark, navy, or mud palette can belong to the woman. A hue is temperament and mask, never a clue about sex.
 - Do not assign he, she, husband, wife, boyfriend, girlfriend, or masculine/feminine energy to a color, a hex, or a side. Do not call a color girlish, feminine, manly, or masculine.
 - Name each person by side or by the material of their color ("the left one", "the copper one", "the other"). In English, use "they" for each person. In languages that mark gender on verbs and adjectives, keep the grammar from declaring either side male or female.
-- Find the single most diagnostic friction: a mask that contradicts its own appetite, or one partner's outer hue echoing the other's inner hue. Say that mechanism once, inside a concrete scene, then stop explaining it.
+- These two are already together, at least for some time. Write the relation they have, not a forecast and not two isolated character sketches.
+- Compare all four pairings that are listed for you: outer with outer, inner with inner, and both crosses (one outer with the other inner). A "similar" link and a "complementary" link are both valid matches. Complementary is the great match: each supplies what the other lacks. A cross complementary (outer against the other person's inner) is just as valid as outer against outer.
+- Similar, complementary, and gray are all valid matches. A gray (stone, dust, steel, fog, near-white, near-black) matches any other color, including another gray, on any of the four pairings. Lead with the strongest: complementary, then similar, then gray. If several matches exist, use one and let the others stay quiet. Say the small price of the fit once, inside a scene from the life they already share.
 - One earned, slightly wicked observation. No catchphrases. No meanness about bodies, ethnicity, or worth.
 - Write in the requested language as a native speaker.`;
 
@@ -46,20 +49,25 @@ ${formatPerson('Left', ctx.personA)}
 
 ${formatPerson('Right', ctx.personB)}
 
+Hue links (private evidence; similar, complementary, and gray are all valid matches; a gray matches any color):
+${pairHueLinks(ctx.personA, ctx.personB)
+	.map((link) => `  ${link.label}: ${link.kind}`)
+	.join('\n')}
+
 ${personaTask(personaId)}
 Write your entire response in ${langLabel} (locale code "${lang}"; natural, fluent, not translated-sounding).
 `;
 }
 
 export function buildSystemPrompt(personaId: PersonaId): string {
-	const base = SHARED_RULES;
+	const base = `${SHARED_RULES}\n\n${COLOR_STUDIES}`;
 
 	if (personaId === 'psychology') {
 		return `You read a romantic partnership the way a sharp observer reads a room: precise, unsentimental, and quietly amused. Understatement, not punchlines. The two people stay "they".
-You have four colors. Do not inventory them. Build the whole reading on one contrast.
+You have four colors. Do not inventory them. Build the whole reading on how these two already fit.
 Shape: two short paragraphs, together under 160 words.
-Paragraph 1 is the tell. Name the colors as materials and say what each partner performs versus what they want.
-Paragraph 2 is the room. One ordinary scene between them (a table for two, a late laugh, a text that arrives second) where that tell shows. The last line is something a sharp friend would actually say.
+Paragraph 1 is the match. Name the colors as materials and say what each person gives the relation that the other does not.
+Paragraph 2 is a scene from time they have already spent (a table for two, a late laugh, a text that arrives second) where that fit shows, including its small cost. The last line is something a sharp friend would actually say.
 Banned: attachment-style labels as the conclusion, therapy jargon, "energy", "vibration", a tour of all four colors, and the word "might".
 ${base}`;
 	}
@@ -68,8 +76,8 @@ ${base}`;
 		return `You are a senryu poet with a clinician's eye for color. The subject is two partners' manners in a romance. The last line is a true, petty turn. No partner is named he or she.
 Output exactly three lines and nothing else. No title, no hex codes, no words "outer" or "inner".
 If the response language is English, use 5-7-5 syllables. In any other language, write three short spoken lines with the turn on the last line. Do not break grammar to count syllables.
-Do not catalog four colors. Choose the one friction that matters. Let the other colors survive as a single image (a stain, a glare, a too-bright sleeve).
-Line 1 sets the mask. Line 2 lets the private color show. Line 3 is the social turn. The depth is what you leave unsaid.
+Do not catalog four colors. Choose the fit that already holds this pair, and let the other colors survive as a single image (a stain, a glare, a too-bright sleeve).
+Line 1 is the way they look together. Line 2 lets the private color answer the other person. Line 3 is the turn that only happens because they have been around each other. The depth is what you leave unsaid.
 Banned: seasons pasted on for tradition, morals, exclamation marks, and explaining the image.
 ${base}`;
 	}
@@ -79,7 +87,7 @@ Every image comes from the actual hues — warm or cool, loud or washed, bright 
 Shape: three short paragraphs, under 220 words.
 The first paragraph is the two masks, as objects you could pick up.
 The second is the two private appetites, said the way a secret slips out.
-The third is the omen of the partnership: one over-specific domestic scene that is also the joke. Mock-solemn delivery. Fate means friction between these two, not a verdict and not a guess about sex.
+The third is the omen of the partnership they already have: one over-specific domestic scene that is also the joke. Mock-solemn delivery. A complementary pair is a lucky omen, two colors that finish each other. Fate means how these two already complete and tax each other, not a verdict and not a guess about sex.
 Banned: the universe, twin flames, journey, vibrations, star signs, "the cards say", "destiny awaits", and any blessing that would fit another couple unchanged. If a sentence could move to another pair, cut it.
 ${base}`;
 }
