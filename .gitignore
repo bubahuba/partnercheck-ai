@@ -9,7 +9,8 @@ node_modules
 /.svelte-kit
 /build
 /deploy
-/static/collection/
+# Uploaded reading SVGs only (keep PHP/.htaccess in repo)
+/static/collection/*.svg
 
 # OS
 .DS_Store
