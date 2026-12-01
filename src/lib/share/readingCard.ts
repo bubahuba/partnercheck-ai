@@ -229,7 +229,6 @@ export function buildReadingCard(input: ReadingCardInput): ReadingCard {
 	const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${VIEWPORT} ${VIEWPORT}" width="${VIEWPORT}" height="${VIEWPORT}" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block">
   ${pane}
-  <rect x="${ox}" y="${ox}" width="${layout.viewport}" height="${layout.viewport}" fill="rgba(0,0,0,0.42)"/>
   <text x="${ox + 48}" y="${ox + 72}" fill="#ffffff" font-family="${xmlEscape(FONT)}" font-size="32" font-weight="600">PartnerCheck</text>
   <rect x="${panelX}" y="${panelY}" width="${layout.panelWidth}" height="${layout.panelHeight}" rx="28" fill="rgba(18,18,22,0.88)" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
   <foreignObject x="${panelX}" y="${panelY}" width="${layout.panelWidth}" height="${layout.panelHeight}">
